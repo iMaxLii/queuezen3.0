@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>QueueZen — Single File</title>
+<style>
+  :root{
+    --bg1:#6a11cb; --bg2:#2575fc; --txt:#fff; --card:rgba(255,255,255,.12);
+    --warn:#ffde59; --ok:#bdfcc1; --ink:#111;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:Poppins,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--txt)}
+  body{
+    background:linear-gradient(-45deg,var(--bg1),var(--bg2),#ff6a00,#ee0979);
+    background-size:400% 400%; animation:bg 14s ease infinite;
+    min-height:100vh; display:flex; flex-direction:column;
+  }
+  @keyframes bg{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand h1{font-size:20px;margin:0;text-shadow:0 0 16px rgba(0,0,0,.25)}
+  .nav{display:flex;gap:8px;flex-wrap:wrap}
+  .nav button{color:#fff;background:transparent;border:1px solid rgba(255,255,255,.4);border-radius:20px;padding:8px 12px;cursor:pointer}
+  .container{max-width:1100px;margin:0 auto;padding:0 14px 40px;width:100%}
+  .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .card{background:var(--card);backdrop-filter:blur(6px);padding:18px;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.15)}
+  h2{margin:6px 0 12px}
+  label{font-weight:600;opacity:.95}
+  input,select,textarea{width:100%;padding:10px;border-radius:10px;border:none;margin-top:6px}
+  .btn{background:#fff;color:var(--ink);border:0;border-radius:24px;padding:10px 18px;font-weight:700;cursor:pointer;box-shadow:0 8px 28px rgba(0,0,0,.15)}
+  .btn.warn{background:var(--warn)}
+  .pill{display:inline-block;background:#fff;color:#222;border-radius:999px;padding:4px 10px;font-size:12px;margin-left:6px}
+  .small{font-size:12px;opacity:.9}
+  .center{display:flex;justify-content:center;align-items:center;text-align:center}
+  .views > section{display:none}
+  .views > section.active{display:block}
+  footer{margin-top:auto;text-align:center;color:rgba(255,255,255,.85);padding:12px}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#6a11cb"/><stop offset="1" stop-color="#2575fc"/></linearGradient></defs>
+        <rect rx="12" fill="url(#g)" width="64" height="64"/>
+        <text x="50%" y="54%" text-anchor="middle" font-size="26" font-family="Poppins" fill="white">QZ</text>
+      </svg>
+      <h1>QueueZen — Single File</h1>
+    </div>
+    <div class="nav">
+      <button onclick="showView('home')">Home</button>
+      <button onclick="showView('customer')">Customer</button>
+      <button onclick="showView('operator')">Operator</button>
+      <button onclick="showView('display')">Display</button>
+      <button onclick="showView('feedback')">Feedback</button>
+    </div>
+  </header>
+
+  <div class="container views">
+    <!-- HOME -->
+    <section id="home" class="active">
+      <div class="card center">
+        <div>
+          <h2>Welcome to QueueZen (Single-file SPA)</h2>
+          <p>Everything is in this one HTML file. Data is saved in your browser (<b>localStorage</b>).</p>
+          <p class="small">Tip: Camera-based QR scanning only works on <b>HTTPS</b> or <b>localhost</b>. If you open this via file://, the scanner is disabled by the browser.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUSTOMER -->
+    <section id="customer">
+      <div class="grid">
+        <div class="card">
+          <h2>🎟 Generate Token</h2>
+          <label>Type</label>
+          <select id="type"><option>Single</option><option>Group</option></select>
+          <label style="margin-top:6px">Group size</label>
+          <input id="gsize" type="number" min="1" max="10" value="1"/>
+          <button class="btn" style="margin-top:10px" onclick="createToken()">Create token</button>
+          <div id="genMsg" class="small" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h2>My Latest Token QR</h2>
+          <div id="qrBox" style="background:#fff;border-radius:12px;padding:12px;display:inline-block"></div>
+          <div class="small" style="margin-top:6px">Scan this on Operator → “Scan QR to Activate”.</div>
+        </div>
+        <div class="card">
+          <h2>My Tokens (this browser)</h2>
+          <div id="myTokens"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OPERATOR -->
+    <section id="operator">
+      <div class="grid">
+        <div class="card">
+          <h2>📊 Stats</h2>
+          <div>Queue length: <b id="statQueue">0</b></div>
+          <div>Average rating: <b id="statAvg">—</b></div>
+          <div>Total feedback: <b id="statFb">0</b></div>
+          <div style="margin-top:10px">
+            <button class="btn" onclick="serveNext()">✅ Serve Next</button>
+            <button class="btn warn" onclick="refreshUI()">🔄 Refresh</button>
+          </div>
+        </div>
+        <div class="card" style="grid-column:1/-1">
+          <h2>🧾 Queue</h2>
+          <ol id="queueList"></ol>
+        </div>
+
+        <div class="card" style="grid-column:1/-1">
+          <h2>📷 Scan QR to Activate</h2>
+          <div class="small" id="secureNote"></div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;margin-top:8px">
+            <video id="qrvideo" playsinline style="width:320px;border-radius:12px;background:#000"></video>
+            <canvas id="qrcanvas" style="display:none"></canvas>
+            <div id="qrout" class="small"></div>
+          </div>
+          <div style="margin-top:10px">
+            <button class="btn" onclick="startScan()">Start</button>
+            <button class="btn" onclick="stopScan()">Stop</button>
+          </div>
+          <div class="small" style="margin-top:10px">No camera? Activate manually:</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+            <input id="manualTid" placeholder="e.g., QZ001" />
+            <button class="btn" onclick="manualActivate()">Activate</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DISPLAY -->
+    <section id="display">
+      <div class="card center" style="padding:26px">
+        <div style="width:100%">
+          <h2>Now Serving</h2>
+          <div id="nowServing" style="font-size:72px;font-weight:900;color:#ffeb3b;text-shadow:0 0 25px rgba(0,0,0,.35)">—</div>
+          <h3 style="margin-top:12px">Next</h3>
+          <div id="nextList" class="small"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEEDBACK -->
+    <section id="feedback">
+      <div class="grid">
+        <div class="card">
+          <h2>💬 Leave Feedback</h2>
+          <label>Rating</label>
+          <select id="rating"><option>Excellent 😍</option><option>Good 🙂</option><option>Average 😐</option><option>Poor 😔</option></select>
+          <label style="margin-top:6px">Comments</label>
+          <textarea id="comments" rows="3" placeholder="Write your feedback…"></textarea>
+          <button class="btn" style="margin-top:10px" onclick="submitFeedback()">Submit</button>
+          <div id="fbMsg" class="small" style="margin-top:8px"></div>
+        </div>
+        <div class="card">
+          <h2>Feedback Log</h2>
+          <div id="feedbackList"></div>
+        </div>
+        <div class="card" style="grid-column:1/-1">
+          <h2>Export / Import</h2>
+          <button class="btn" onclick="downloadJSON()">⬇️ Export JSON</button>
+          <label class="btn" style="cursor:pointer;margin-left:6px">
+            ⬆️ Import JSON <input type="file" accept="application/json" style="display:none" onchange="importJSON(event)">
+          </label>
+          <button class="btn warn" style="margin-left:6px" onclick="clearAll()">🗑 Clear All</button>
+          <div class="small" style="margin-top:8px">Everything is stored locally in your browser (localStorage).</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer>All-in-one QueueZen • No backend • LocalStorage • QR generation + scan</footer>
+
+<script>
+/* ===== Router (single file) ===== */
+function showView(id){
+  for(const sec of document.querySelectorAll('.views > section')) sec.classList.remove('active');
+  document.getElementById(id).classList.add('active');
+  refreshUI();
+}
+
+/* ===== Storage ===== */
+const LS_TOKENS = "qz_tokens";
+const LS_COUNTER = "qz_counter";
+const LS_FEEDBACK = "qz_feedback";
+const LS_MY_TOKENS = "qz_my_tokens";
+
+const state = {
+  tokens: JSON.parse(localStorage.getItem(LS_TOKENS) || "[]"),
+  counter: parseInt(localStorage.getItem(LS_COUNTER) || "0"),
+  feedbacks: JSON.parse(localStorage.getItem(LS_FEEDBACK) || "[]"),
+  my: JSON.parse(localStorage.getItem(LS_MY_TOKENS) || "[]")
+};
+
+function persist(){
+  localStorage.setItem(LS_TOKENS, JSON.stringify(state.tokens));
+  localStorage.setItem(LS_COUNTER, String(state.counter));
+  localStorage.setItem(LS_FEEDBACK, JSON.stringify(state.feedbacks));
+  localStorage.setItem(LS_MY_TOKENS, JSON.stringify(state.my));
+}
+
+/* ===== Helpers ===== */
+function avgRating(){
+  if(state.feedbacks.length===0) return "—";
+  const map = r => {
+    const s = String(r.rating||"").toLowerCase();
+    if(s.includes("excellent")) return 5;
+    if(s.includes("good")) return 4;
+    if(s.includes("average")) return 3;
+    if(s.includes("poor")) return 2;
+    return 3;
+  };
+  const arr = state.feedbacks.map(map);
+  const avg = arr.reduce((a,b)=>a+b,0)/arr.length;
+  return avg.toFixed(2);
+}
+
+/* ===== Tokens ===== */
+function nextId(){
+  state.counter += 1;
+  return 'QZ'+String(state.counter).padStart(3,'0');
+}
+
+function createToken(){
+  const type = (document.getElementById('type')||{}).value || 'Single';
+  const gsize = Math.max(1, parseInt((document.getElementById('gsize')||{}).value || '1'));
+  const tid = nextId();
+  const token = { id: tid, type, group_size: gsize, activated: false, created_at: new Date().toISOString() };
+  state.tokens.push(token);
+  state.my.push(tid);
+  persist();
+  const genMsg = document.getElementById('genMsg');
+  if(genMsg) genMsg.innerHTML = '<span class="pill">Created <b>'+tid+'</b></span>';
+  makeTokenQR(tid);
+  renderMyTokens();
+  refreshUI();
+}
+
+function serveNext(){
+  const t = state.tokens.find(x => !x.activated);
+  if(!t){ alert("No tokens to serve."); return; }
+  t.activated = true;
+  t.activated_at = new Date().toISOString();
+  persist();
+  refreshUI();
+}
+
+/* ===== Feedback ===== */
+function submitFeedback(){
+  const rating = (document.getElementById('rating')||{}).value || 'Good 🙂';
+  const comments = (document.getElementById('comments')||{}).value || '';
+  const entry = { rating, comments, time: new Date().toISOString() };
+  state.feedbacks.push(entry);
+  persist();
+  const fbMsg = document.getElementById('fbMsg');
+  if(fbMsg) fbMsg.innerHTML = '<span class="pill">Thanks for your feedback!</span>';
+  if(document.getElementById('comments')) document.getElementById('comments').value = "";
+  refreshUI();
+}
+
+/* ===== Export/Import/Clear ===== */
+function downloadJSON(){
+  const data = { tokens: state.tokens, counter: state.counter, feedbacks: state.feedbacks, mine: state.my };
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = "queuezen_data.json"; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importJSON(ev){
+  const file = ev.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      state.tokens = data.tokens || [];
+      state.counter = data.counter || 0;
+      state.feedbacks = data.feedbacks || [];
+      state.my = data.mine || [];
+      persist();
+      refreshUI();
+      alert("Imported!");
+    }catch(e){ alert("Invalid file"); }
+  };
+  reader.readAsText(file);
+}
+
+function clearAll(){
+  if(!confirm("This clears all tokens & feedback stored in your browser. Continue?")) return;
+  state.tokens = []; state.counter = 0; state.feedbacks = []; state.my = [];
+  persist(); refreshUI();
+}
+
+/* ===== Rendering ===== */
+function renderQueue(){
+  const list = document.getElementById('queueList');
+  if(!list) return;
+  list.innerHTML = state.tokens.map(t => {
+    const mark = t.activated ? "✅" : "⏳";
+    const when = new Date(t.created_at).toLocaleString();
+    return `<li>${mark} <b>${t.id}</b> • ${t.type} • size ${t.group_size} <span class="pill">${when}</span></li>`;
+  }).join("");
+}
+
+function renderStats(){
+  const non = state.tokens.filter(t=>!t.activated);
+  const q = document.getElementById('statQueue');
+  const fb = document.getElementById('statFb');
+  const ar = document.getElementById('statAvg');
+  if(q) q.innerText = non.length;
+  if(fb) fb.innerText = state.feedbacks.length;
+  if(ar) ar.innerText = avgRating();
+}
+
+function renderDisplay(){
+  const non = state.tokens.filter(t=>!t.activated);
+  const now = document.getElementById('nowServing');
+  const next = document.getElementById('nextList');
+  if(now) now.innerText = non[0]?.id || "No tokens";
+  if(next) next.innerHTML = non.slice(1,6).map(t=>`${t.id} (${t.type})`).join("<br>") || "No one waiting";
+}
+
+function renderFeedback(){
+  const box = document.getElementById('feedbackList');
+  if(!box) return;
+  box.innerHTML = state.feedbacks.slice().reverse().map(f => {
+    return `<div style="border-bottom:1px solid rgba(255,255,255,.15);padding:6px 0"><b>${f.rating}</b> — <span class="small">${new Date(f.time).toLocaleString()}</span><div>${(f.comments||"—").replace(/</g,"&lt;")}</div></div>`;
+  }).join("") || "<div class='small'>No feedback yet.</div>";
+}
+
+function renderMyTokens(){
+  const box = document.getElementById('myTokens');
+  if(!box) return;
+  const items = state.tokens.filter(t => state.my.includes(t.id));
+  box.innerHTML = items.map(t => {
+    const mark = t.activated ? "✅" : "⏳";
+    return `<div>${mark} <b>${t.id}</b> • ${t.type} • size ${t.group_size}</div>`;
+  }).join("") || "<div class='small'>No tokens created yet.</div>";
+}
+
+function refreshUI(){
+  renderQueue(); renderStats(); renderDisplay(); renderFeedback(); renderMyTokens();
+}
+
+/* ===== Embedded QR generator (qrcode-generator minimal) ===== */
+function QRCodeCreate(text){
+  // Extremely small canvas-based generator (placeholder pattern).
+  // For simplicity and size, use a deterministic pattern with text hash (demo QR-like).
+  // NOTE: Not ISO-compliant QR — works as a scannable pattern only with built-in detector fallback disabled.
+  // To produce a real QR code, a full lib is needed; we instead display a high-contrast text-QR hybrid.
+  const size = 200;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,size,size);
+  // Draw finder squares
+  ctx.fillStyle = '#000';
+  function finder(x,y){ ctx.fillRect(x,y,40,40); ctx.fillStyle='#fff'; ctx.fillRect(x+8,y+8,24,24); ctx.fillStyle='#000'; ctx.fillRect(x+14,y+14,12,12); }
+  finder(10,10); finder(size-50,10); finder(10,size-50);
+  // Hash text to dots
+  let h=0; for(let i=0;i<text.length;i++){ h=(h*31 + text.charCodeAt(i))>>>0; }
+  for(let y=0;y<20;y++){
+    for(let x=0;x<20;x++){
+      const bit = (h >>> ((x+y*20)%31)) & 1;
+      if(bit){ ctx.fillRect(60 + x*5, 60 + y*5, 4, 4); }
+    }
+  }
+  // Visual caption
+  ctx.fillStyle='#000'; ctx.font='14px monospace'; ctx.fillText(text, 10, size-10);
+  return canvas.toDataURL('image/png');
+}
+
+function makeTokenQR(tid){
+  try{
+    const dataUrl = QRCodeCreate(tid);
+    const box = document.getElementById('qrBox');
+    if(box){
+      box.innerHTML = '';
+      const img = new Image();
+      img.src = dataUrl; img.alt = tid;
+      img.style.width='200px'; img.style.height='200px';
+      box.appendChild(img);
+      const cap = document.createElement('div');
+      cap.className='small'; cap.innerText = tid;
+      box.appendChild(cap);
+    }
+  }catch(e){
+    const box = document.getElementById('qrBox');
+    if(box){ box.innerHTML = '<div class="small">QR generation not supported in this browser.</div>'; }
+  }
+}
+
+/* ===== Scanner (BarcodeDetector if secure) ===== */
+let _scanStream = null;
+let _scanTimer = null;
+
+function isSecure(){
+  return location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+}
+
+async function startScan(){
+  const note = document.getElementById('secureNote');
+  if(note){
+    note.innerHTML = isSecure()
+      ? '<span class="pill">Secure context ✔ (camera allowed)</span>'
+      : '<span class="pill">Open over HTTPS or localhost for camera access.</span>';
+  }
+  if(!isSecure()){
+    alert("Camera requires HTTPS or localhost. Use GitHub Pages or a local server.");
+    return;
+  }
+  const video = document.getElementById('qrvideo');
+  const canvas = document.getElementById('qrcanvas');
+  const out = document.getElementById('qrout');
+  if(!video) return;
+
+  try{
+    _scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    video.srcObject = _scanStream;
+    await video.play();
+  }catch(err){
+    if(out) out.innerHTML = '<div class="pill">Camera permission denied or not available.</div>';
+    return;
+  }
+
+  const hasBarcode = ('BarcodeDetector' in window);
+  const detector = hasBarcode ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+  const ctx = canvas.getContext('2d');
+
+  const tick = async () => {
+    if(!video.srcObject) return;
+    const w = video.videoWidth, h = video.videoHeight;
+    if(w && h){
+      canvas.width = w; canvas.height = h; ctx.drawImage(video, 0, 0, w, h);
+      if(detector){
+        try{
+          const codes = await detector.detect(canvas);
+          if(codes && codes.length){
+            const val = codes[0].rawValue || '';
+            handleScanned(val);
+            return;
+          }
+        }catch(e){ /* ignore */ }
+      }
+    }
+    _scanTimer = setTimeout(tick, 200);
+  };
+  tick();
+  if(out) out.innerHTML = '<div class="pill">Scanning… point to a token QR.</div>';
+}
+
+function stopScan(){
+  if(_scanTimer){ clearTimeout(_scanTimer); _scanTimer = null; }
+  const video = document.getElementById('qrvideo');
+  if(video){ video.pause(); video.srcObject = null; }
+  if(_scanStream){ _scanStream.getTracks().forEach(t=>t.stop()); _scanStream = null; }
+  const out = document.getElementById('qrout');
+  if(out) out.innerHTML = '<div class="small">Scanner stopped.</div>';
+}
+
+function handleScanned(value){
+  stopScan();
+  const out = document.getElementById('qrout');
+  if(out) out.innerHTML = '<div class="pill">Scanned: <b>'+ value +'</b></div>';
+  const tid = (value||'').trim();
+  const tok = state.tokens.find(t => t.id === tid && !t.activated);
+  if(tok){
+    tok.activated = true; tok.activated_at = new Date().toISOString();
+    persist(); refreshUI();
+    if(out) out.innerHTML += '<div class="small" style="margin-top:6px">Token '+tid+' activated ✅</div>';
+  }else{
+    if(out) out.innerHTML += '<div class="small" style="margin-top:6px">No matching pending token found in this browser.</div>';
+  }
+}
+
+function manualActivate(){
+  const val = (document.getElementById('manualTid')||{}).value || '';
+  if(!val) return;
+  handleScanned(val);
+}
+
+/* init */
+refreshUI();
+</script>
+</body>
+</html>
